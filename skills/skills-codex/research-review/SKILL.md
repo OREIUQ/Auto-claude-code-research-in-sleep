@@ -1,22 +1,17 @@
 ---
 name: "research-review"
-description: "Get a deep critical review of research from GPT using a secondary Codex agent. Use when user says \"review my research\", \"help me review\", \"get external review\", or wants critical feedback on research ideas, papers, or experimental results."
+description: "Get a deep critical review of research from an external llm-chat reviewer. Use when user says \"review my research\", \"help me review\", \"get external review\", or wants critical feedback on research ideas, papers, or experimental results."
 ---
 
-# Research Review via a secondary Codex agent (xhigh reasoning)
+# Research Review via llm-chat (xhigh reasoning)
 
 Get a multi-round critical review of research work from an external LLM with maximum reasoning depth.
 
 ## Constants
 
-- REVIEWER_MODEL = `gpt-5.4` — Model used via a secondary Codex agent. Must be an OpenAI model (e.g., `gpt-5.4`, `o3`, `gpt-4o`)
+- REVIEWER_BACKEND = `llm-chat` — Default external reviewer backend. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. If needed, resend the same brief through `llm-chat-kimi`.
 
 ## Context: $ARGUMENTS
-
-## Prerequisites
-
-- Use `spawn_agent` and `send_input` when the user has explicitly allowed delegation or subagents.
-- If delegation is not allowed, run the same review loop locally and preserve the same deliverable structure.
 
 ## Workflow
 
@@ -27,12 +22,12 @@ Before calling the external reviewer, compile a comprehensive briefing:
 3. Identify: core claims, methodology, key results, known weaknesses
 
 ### Step 2: Initial Review (Round 1)
-Send a detailed prompt with xhigh reasoning:
+Send a detailed, self-contained prompt through `mcp__llm-chat__chat`:
 
 ```
-spawn_agent:
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer (NeurIPS/ICML level). Be brutally honest and specific."
+  prompt: |
     [Full research context + specific questions]
     Please act as a senior ML reviewer (NeurIPS/ICML level). Identify:
     1. Logical gaps or unjustified claims
@@ -43,7 +38,7 @@ spawn_agent:
 ```
 
 ### Step 3: Iterative Dialogue (Rounds 2-N)
-Use `send_input` with the returned agent id to continue the conversation:
+Run another self-contained `mcp__llm-chat__chat` call when a follow-up round is materially useful:
 
 For each round:
 1. **Respond** to criticisms with evidence/counterarguments
@@ -75,12 +70,12 @@ Update project memory/notes with key review conclusions.
 
 ## Key Rules
 
-- ALWAYS use `reasoning_effort: xhigh` for reviews
+- Prefer `mcp__llm-chat__chat` and keep each review turn self-contained
 - Send comprehensive context in Round 1 — the external model cannot read your files
 - Be honest about weaknesses — hiding them leads to worse feedback
 - Push back on criticisms you disagree with, but accept valid ones
 - Focus on ACTIONABLE feedback — "what experiment would fix this?"
-- Document the agent id for potential future resumption
+- If you switch from Qwen to Kimi mid-review, note the backend change in the review artifact
 - The review document should be self-contained (readable without the conversation)
 
 ## Prompt Templates
@@ -99,4 +94,3 @@ Update project memory/notes with key review conclusions.
 
 ### For mock review:
 "Please write a mock NeurIPS review with: Summary, Strengths, Weaknesses, Questions for Authors, Score, Confidence, and What Would Move Toward Accept."
-

@@ -28,7 +28,7 @@ Generate all figures and tables for a paper based on: **$ARGUMENTS**
 - **COLOR_PALETTE = `tab10`** — Default matplotlib color cycle. Options: `tab10`, `Set2`, `colorblind` (deuteranopia-safe)
 - **FONT_SIZE = 10** — Base font size (matches typical conference body text)
 - **FIG_DIR = `figures/`** — Output directory for generated figures
-- **REVIEWER_MODEL = `gpt-5.4`** — Model used via a secondary Codex agent for figure quality review.
+- **REVIEWER_BACKEND = `llm-chat`** — Default external reviewer backend for figure quality review. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. Use `llm-chat-kimi` only as fallback.
 
 ## Inputs
 
@@ -197,13 +197,12 @@ Save all snippets to `figures/latex_includes.tex` for easy copy-paste into the p
 
 ### Step 7: Figure Quality Review with REVIEWER_MODEL
 
-Send figure descriptions and captions to GPT-5.4 for review:
+Send figure descriptions and captions to the external reviewer for review:
 
 ```
-spawn_agent:
-  model: gpt-5.4
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer evaluating figure and table plans for a paper submission."
+  prompt: |
     Review these figure/table plans for a [VENUE] submission.
 
     For each figure:
@@ -276,4 +275,3 @@ figures/
 ## Acknowledgements
 
 Design pattern (type × style matrix) inspired by [baoyu-skills](https://github.com/jimliu/baoyu-skills). Publication style defaults and figure rules from [pedrohcgs/claude-code-my-workflow](https://github.com/pedrohcgs/claude-code-my-workflow). Visualization decision tree from [Imbad0202/academic-research-skills](https://github.com/Imbad0202/academic-research-skills).
-

@@ -9,7 +9,7 @@ Check whether a proposed method/idea has already been done in the literature: **
 
 ## Constants
 
-- REVIEWER_MODEL = `gpt-5.4` — Model used via a secondary Codex agent. Must be an OpenAI model (e.g., `gpt-5.4`, `o3`, `gpt-4o`)
+- REVIEWER_BACKEND = `llm-chat` — Default external reviewer backend. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. If needed, resend the same prompt through `llm-chat-kimi`.
 
 ## Instructions
 
@@ -39,14 +39,24 @@ For EACH core claim, search using ALL available sources:
 3. **Read abstracts**: For each potentially overlapping paper, WebFetch its abstract and related work section
 
 ### Phase C: Cross-Model Verification
-Call REVIEWER_MODEL via `spawn_agent` (`spawn_agent`) with xhigh reasoning:
+Call the external reviewer through `mcp__llm-chat__chat` with a self-contained prompt:
 ```
-reasoning_effort: xhigh
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer focused on novelty and prior-art overlap."
+  prompt: |
+    Proposed method:
+    [description]
+
+    Claim-by-claim evidence pack:
+    [papers found in Phase B]
+
+    Please answer:
+    1. Is this method actually novel?
+    2. What is the closest prior work for each core claim?
+    3. What delta is defensible and what delta is wishful thinking?
+    4. How would a skeptical reviewer frame the prior-art objection?
+    5. How should we position this work if we still pursue it?
 ```
-Prompt should include:
-- The proposed method description
-- All papers found in Phase B
-- Ask: "Is this method novel? What is the closest prior work? What is the delta?"
 
 ### Phase D: Novelty Report
 Output a structured report:
@@ -82,4 +92,3 @@ Output a structured report:
 - Check both the method AND the experimental setting for novelty
 - If the method is not novel but the FINDING would be, say so explicitly
 - Always check the most recent 6 months of arXiv — the field moves fast
-

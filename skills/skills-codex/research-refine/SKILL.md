@@ -32,7 +32,7 @@ User input (PROBLEM + vague APPROACH)
 
 ## Constants
 
-- **REVIEWER_MODEL = `gpt-5.4`** — Reviewer model used via a secondary Codex agent.
+- **REVIEWER_BACKEND = `llm-chat`** — Default external reviewer backend. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. Use `llm-chat-kimi` only as fallback.
 - **MAX_ROUNDS = 5** — Maximum review-revise rounds.
 - **SCORE_THRESHOLD = 9** — Minimum overall score to stop.
 - **OUTPUT_DIR = `refine-logs/`** — Directory for round files and final report.
@@ -251,13 +251,12 @@ Use this structure:
 
 ### Phase 2: External Method Review (Round 1)
 
-Send the full proposal to GPT-5.4 for an **elegance-first, frontier-aware, method-first** review. The reviewer should spend most of the critique budget on the method itself, not on expanding the experiment menu.
+Send the full proposal to the external reviewer for an **elegance-first, frontier-aware, method-first** review. The reviewer should spend most of the critique budget on the method itself, not on expanding the experiment menu.
 
 ```
-spawn_agent:
-  model: REVIEWER_MODEL
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer for a top venue. Be strict about method specificity, contribution focus, and avoiding complexity bloat."
+  prompt: |
     You are a senior ML reviewer for a top venue (NeurIPS/ICML/ICLR).
     This is an early-stage, method-first research proposal.
 
@@ -317,8 +316,6 @@ spawn_agent:
     - REVISE: the direction is promising but not yet at READY bar
     - RETHINK: the core mechanism or framing is still fundamentally off
 ```
-
-**CRITICAL: Save the `agent_id`** from this call for all later rounds.
 
 **CRITICAL: Save the FULL raw response** verbatim.
 
@@ -426,14 +423,12 @@ Save to `refine-logs/round-N-refinement.md`:
 
 ### Phase 4: Re-evaluation (Round 2+)
 
-Send the revised proposal back to GPT-5.4 in the **same agent**:
+Send the revised proposal back through another self-contained `mcp__llm-chat__chat` call:
 
 ```
-send_input:
-  id: [saved from Phase 2]
-  model: REVIEWER_MODEL
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer for a top venue. Re-evaluate the revised proposal using the same rubric as before."
+  prompt: |
     [Round N re-evaluation]
 
     I revised the proposal based on your feedback.
@@ -661,4 +656,3 @@ Typical flow:
 6. Later loops operate on results, not just ideas
 
 This skill also works standalone if you already know the problem and just need the method to become concrete.
-

@@ -1,6 +1,6 @@
 ---
 name: "auto-review-loop"
-description: "Autonomous multi-round research review loop. Repeatedly reviews using a secondary Codex agent, implements fixes, and re-reviews until positive assessment or max rounds reached. Use when user says \"auto review loop\", \"review until it passes\", or wants autonomous iterative improvement."
+description: "Autonomous multi-round research review loop. Repeatedly reviews using the llm-chat MCP reviewer backend, implements fixes, and re-reviews until positive assessment or max rounds reached. Use when user says \"auto review loop\", \"review until it passes\", or wants autonomous iterative improvement."
 ---
 
 # Auto Review Loop: Autonomous Research Improvement
@@ -14,7 +14,7 @@ Autonomously iterate: review → implement fixes → re-review, until the extern
 - MAX_ROUNDS = 4
 - POSITIVE_THRESHOLD: score >= 6/10, or verdict contains "accept", "sufficient", "ready for submission"
 - REVIEW_DOC: `AUTO_REVIEW.md` in project root (cumulative log)
-- REVIEWER_MODEL = `gpt-5.4` — Model used via a secondary Codex agent. Must be an OpenAI model (e.g., `gpt-5.4`, `o3`, `gpt-4o`)
+- REVIEWER_BACKEND = `llm-chat` — Default external reviewer backend. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. If the Qwen quota is exhausted, resend the same self-contained prompt through `llm-chat-kimi`.
 - **HUMAN_CHECKPOINT = false** — When `true`, pause after each round's review (Phase B) and present the score + weaknesses to the user. Wait for user input before proceeding to Phase C. The user can: approve the suggested fixes, provide custom modification instructions, skip specific fixes, or stop the loop early. When `false` (default), the loop runs fully autonomously.
 
 > 💡 Override: `/auto-review-loop "topic" — human checkpoint: true`
@@ -26,7 +26,7 @@ Long-running loops may hit the context window limit, triggering automatic compac
 ```json
 {
   "round": 2,
-  "agent_id": "019cd392-...",
+  "reviewer_backend": "llm-chat",
   "status": "in_progress",
   "last_score": 5.0,
   "last_verdict": "not ready",
@@ -48,7 +48,7 @@ Long-running loops may hit the context window limit, triggering automatic compac
    - If it exists AND `status` is `"completed"`: **fresh start** (previous loop finished normally)
    - If it exists AND `status` is `"in_progress"` AND `timestamp` is older than 24 hours: **fresh start** (stale state from a killed/abandoned run — delete the file and start over)
    - If it exists AND `status` is `"in_progress"` AND `timestamp` is within 24 hours: **resume**
-     - Read the state file to recover `round`, `agent_id`, `last_score`, `pending_experiments`
+     - Read the state file to recover `round`, `reviewer_backend`, `last_score`, `pending_experiments`
      - Read `AUTO_REVIEW.md` to restore full context of prior rounds
      - If `pending_experiments` is non-empty, check if they have completed (e.g., check screen sessions)
      - Resume from the next round (round = saved round + 1)
@@ -63,12 +63,13 @@ Long-running loops may hit the context window limit, triggering automatic compac
 
 #### Phase A: Review
 
-Send comprehensive context to the external reviewer:
+Send comprehensive context to the external reviewer.
+Use `mcp__llm-chat__chat` by default. If `llm-chat` is unavailable or Qwen quota is exhausted, resend the same self-contained prompt through `mcp__llm-chat-kimi__chat`.
 
 ```
-spawn_agent:
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer (NeurIPS/ICML level). Be brutally honest, concrete, and concise."
+  prompt: |
     [Round N/MAX_ROUNDS of autonomous review loop]
 
     [Full research context: claims, methods, results, known weaknesses]
@@ -84,7 +85,7 @@ spawn_agent:
     Be brutally honest. If the work is ready, say so clearly.
 ```
 
-If this is round 2+, use `send_input` with the saved agent id to maintain continuity.
+Round 2+ should use another self-contained `mcp__llm-chat__chat` call that includes the previous score, weaknesses, actions taken, and updated results. Do not rely on hidden session state.
 
 #### Phase B: Parse Assessment
 
@@ -190,7 +191,7 @@ This is the authoritative record. Do NOT truncate or paraphrase.]
 - [continuing to round N+1 / stopping]
 ```
 
-**Write `REVIEW_STATE.json`** with current round, agent id, score, verdict, and any pending experiments.
+**Write `REVIEW_STATE.json`** with current round, reviewer backend, score, verdict, and any pending experiments.
 
 Increment round counter → back to Phase A.
 
@@ -211,8 +212,8 @@ When loop ends (positive assessment or max rounds):
 
 - **Large file handling**: If the Write tool fails due to file size, immediately retry using Bash (`cat << 'EOF' > file`) to write in chunks. Do NOT ask the user for permission — just do it silently.
 
-- ALWAYS use `reasoning_effort: xhigh` for maximum reasoning depth
-- Save agent id from first call, use `send_input` for subsequent rounds
+- Prefer `mcp__llm-chat__chat` for every round and keep each prompt self-contained
+- If you need to switch models mid-loop, keep the same review rubric and explicitly note the backend change in `AUTO_REVIEW.md`
 - Be honest — include negative results and failed experiments
 - Do NOT hide weaknesses to game a positive score
 - Implement fixes BEFORE re-reviewing (don't just promise to fix)
@@ -223,21 +224,24 @@ When loop ends (positive assessment or max rounds):
 ## Prompt Template for Round 2+
 
 ```
-send_input:
-  id: [saved from round 1]
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer (NeurIPS/ICML level). Be brutally honest, concrete, and concise."
+  prompt: |
     [Round N update]
 
-    Since your last review, we have:
+    ## Previous Review Summary
+    - Previous Score: X/10
+    - Previous Verdict: [ready/almost/not ready]
+    - Previous Weaknesses: [list]
+
+    ## Changes Since Last Review
     1. [Action 1]: [result]
     2. [Action 2]: [result]
     3. [Action 3]: [result]
 
-    Updated results table:
+    ## Updated Results
     [paste metrics]
 
     Please re-score and re-assess. Are the remaining concerns addressed?
     Same format: Score, Verdict, Remaining Weaknesses, Minimum Fixes.
 ```
-

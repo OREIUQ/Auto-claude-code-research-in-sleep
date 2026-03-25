@@ -9,7 +9,7 @@ Draft a LaTeX paper based on: **$ARGUMENTS**
 
 ## Constants
 
-- **REVIEWER_MODEL = `gpt-5.4`** — Model used via a secondary Codex agent for section review. Must be an OpenAI model.
+- **REVIEWER_BACKEND = `llm-chat`** — Default external reviewer backend for section review. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. Use `llm-chat-kimi` only as fallback.
 - **TARGET_VENUE = `ICLR`** — Default venue. Supported: `ICLR`, `NeurIPS`, `ICML`. Determines style file and formatting.
 - **ANONYMOUS = true** — If true, use anonymous author block. Set `false` for camera-ready.
 - **MAX_PAGES = 9** — Main body page limit. Counts from first page to end of Conclusion section. References and appendix are NOT counted.
@@ -246,13 +246,12 @@ After drafting all sections, scan for common AI writing patterns and fix them:
 
 ### Step 6: Cross-Review with REVIEWER_MODEL
 
-Send the complete draft to GPT-5.4 xhigh:
+Send the complete draft to the external reviewer:
 
 ```
-spawn_agent:
-  model: gpt-5.4
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer evaluating a paper draft for a top venue."
+  prompt: |
     Review this [VENUE] paper draft (main body, excluding appendix).
 
     Focus on:
@@ -333,4 +332,3 @@ De-AI patterns from [kgraph57/paper-writer-skill](https://github.com/kgraph57/pa
 ## Acknowledgements
 
 Writing methodology adapted from [Research-Paper-Writing-Skills](https://github.com/Master-cai/Research-Paper-Writing-Skills) (CCF award-winning methodology). Citation verification from [claude-scholar](https://github.com/Galaxy-Dawn/claude-scholar) and [Imbad0202/academic-research-skills](https://github.com/Imbad0202/academic-research-skills). De-AI polish from [kgraph57/paper-writer-skill](https://github.com/kgraph57/paper-writer-skill). Backup mechanism from [baoyu-skills](https://github.com/jimliu/baoyu-skills).
-

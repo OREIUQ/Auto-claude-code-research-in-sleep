@@ -18,6 +18,8 @@ Autonomously iterate: review → implement fixes → re-review, until the extern
 ## LLM Configuration
 
 This skill uses **any OpenAI-compatible API** for external review via the `llm-chat` MCP server.
+In this local setup, `llm-chat` defaults to ModelScope `Qwen/Qwen3.5-397B-A17B`.
+Use `llm-chat-kimi` only as a fallback when the Qwen quota is exhausted or you explicitly want a second opinion.
 
 ### Configuration via MCP Server (Recommended)
 
@@ -58,7 +60,7 @@ Add to `~/.codex/settings.json`:
 
 ```
 mcp__llm-chat__chat:
-  message: |
+  prompt: |
     [Review prompt content]
   model: "deepseek-chat"
   system: "You are a senior ML reviewer..."
@@ -115,7 +117,7 @@ Persist state to `REVIEW_STATE.json` after each round:
 ```
 mcp__llm-chat__chat:
   system: "You are a senior ML reviewer (NeurIPS/ICML level)."
-  message: |
+  prompt: |
     [Round N/MAX_ROUNDS of autonomous review loop]
 
     [Full research context: claims, methods, results, known weaknesses]
@@ -214,7 +216,7 @@ Append to `AUTO_REVIEW.md`:
 ```
 mcp__llm-chat__chat:
   system: "You are a senior ML reviewer (NeurIPS/ICML level)."
-  message: |
+  prompt: |
     [Round N/MAX_ROUNDS of autonomous review loop]
 
     ## Previous Review Summary (Round N-1)
@@ -237,4 +239,3 @@ mcp__llm-chat__chat:
 
     Be brutally honest. If the work is ready, say so clearly.
 ```
-

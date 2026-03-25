@@ -1,6 +1,6 @@
 ---
 name: "auto-paper-improvement-loop"
-description: "Autonomously improve a generated paper via GPT-5.4 xhigh review \u2192 implement fixes \u2192 recompile, for 2 rounds. Use when user says \\\"\u6539\u8bba\u6587\\\", \\\"improve paper\\\", \\\"\u8bba\u6587\u6da6\u8272\u5faa\u73af\\\", \\\"auto improve\\\", or wants to iteratively polish a generated paper."
+description: "Autonomously improve a generated paper via llm-chat review \u2192 implement fixes \u2192 recompile, for 2 rounds. Use when user says \\\"\u6539\u8bba\u6587\\\", \\\"improve paper\\\", \\\"\u8bba\u6587\u6da6\u8272\u5faa\u73af\\\", \\\"auto improve\\\", or wants to iteratively polish a generated paper."
 ---
 
 # Auto Paper Improvement Loop: Review → Fix → Recompile
@@ -16,7 +16,7 @@ Unlike `/auto-review-loop` (which iterates on **research** — running experimen
 ## Constants
 
 - **MAX_ROUNDS = 2** — Two rounds of review→fix→recompile. Empirically, Round 1 catches structural issues (4→6/10), Round 2 catches remaining presentation issues (6→7/10). Diminishing returns beyond 2 rounds for writing-only improvements.
-- **REVIEWER_MODEL = `gpt-5.4`** — Model used via a secondary Codex agent for paper review.
+- **REVIEWER_BACKEND = `llm-chat`** — Default external reviewer backend for paper review. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. Use `llm-chat-kimi` only as fallback.
 - **REVIEW_LOG = `PAPER_IMPROVEMENT_LOG.md`** — Cumulative log of all rounds, stored in paper directory.
 - **HUMAN_CHECKPOINT = false** — When `true`, pause after each round's review and present score + weaknesses to the user. The user can approve fixes, provide custom modification instructions, skip specific fixes, or stop early. When `false` (default), runs fully autonomously.
 
@@ -34,7 +34,7 @@ If the context window fills up mid-loop, Codex auto-compacts. To recover, this s
 ```json
 {
   "current_round": 1,
-  "agent_id": "019ce736-...",
+  "reviewer_backend": "llm-chat",
   "last_score": 6,
   "status": "in_progress",
   "timestamp": "2026-03-13T21:00:00"
@@ -67,13 +67,12 @@ done > /tmp/paper_full_text.txt
 
 ### Step 2: Round 1 Review
 
-Send the full paper text to GPT-5.4 xhigh:
+Send the full paper text to the external reviewer:
 
 ```
-spawn_agent:
-  model: gpt-5.4
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer. Review the paper as if for a top venue and be concrete about fixes."
+  prompt: |
     You are reviewing a [VENUE] paper. Please provide a detailed, structured review.
 
     ## Full Paper Text:
@@ -92,8 +91,6 @@ spawn_agent:
     Focus on: theoretical rigor, claims vs evidence alignment, writing clarity,
     self-containedness, notation consistency.
 ```
-
-Save the agent id for Round 2.
 
 ### Step 2b: Human Checkpoint (if enabled)
 
@@ -147,14 +144,12 @@ Verify: 0 undefined references, 0 undefined citations.
 
 ### Step 5: Round 2 Review
 
-Use `send_input` with the saved agent id:
+Use another self-contained `mcp__llm-chat__chat` call for Round 2:
 
 ```
-send_input:
-  id: [saved from Round 1]
-  model: gpt-5.4
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML reviewer. Re-assess the revised paper using the same scoring rubric as before."
+  prompt: |
     [Round 2 update]
 
     Since your last review, we have implemented:
@@ -237,7 +232,7 @@ Create `PAPER_IMPROVEMENT_LOG.md` in the paper directory:
 ## Round 1 Review & Fixes
 
 <details>
-<summary>GPT-5.4 xhigh Review (Round 1)</summary>
+<summary>External Reviewer Output (Round 1)</summary>
 
 [Full raw review text, verbatim]
 
@@ -251,7 +246,7 @@ Create `PAPER_IMPROVEMENT_LOG.md` in the paper directory:
 ## Round 2 Review & Fixes
 
 <details>
-<summary>GPT-5.4 xhigh Review (Round 2)</summary>
+<summary>External Reviewer Output (Round 2)</summary>
 
 [Full raw review text, verbatim]
 
@@ -300,7 +295,7 @@ paper/
 
 - **Preserve all PDF versions** — user needs to compare progression
 - **Save FULL raw review text** — do not summarize or truncate GPT-5.4 responses
-- **Use `send_input`** for Round 2 to maintain conversation context
+- Keep each review round self-contained so you can switch from Qwen to Kimi if quota is exhausted
 - **Always recompile after fixes** — verify 0 errors before proceeding
 - **Do not fabricate experimental results** — synthetic validation must describe methodology, not invent numbers
 - **Respect the paper's claims** — soften overclaims rather than adding unsupported new claims
@@ -318,4 +313,3 @@ Based on end-to-end testing on a 9-page ICLR 2026 theory paper:
 | Round 3 | 5→8.5/10 (format) | Removed hero fig, appendix, compressed conclusion, fixed overfull hbox |
 
 **+4.5 points across 3 rounds** (2 content + 1 format) is typical for a well-structured but rough first draft. Final: 8 pages main body, 0 overfull hbox, ICLR-compliant.
-

@@ -17,7 +17,7 @@ Given a broad research direction from the user, systematically generate, validat
 - **PILOT_TIMEOUT_HOURS = 3** — Hard timeout: kill pilots exceeding 3 hours. Collect partial results if available.
 - **MAX_PILOT_IDEAS = 3** — Pilot at most 3 ideas in parallel. Additional ideas are validated on paper only.
 - **MAX_TOTAL_GPU_HOURS = 8** — Total GPU budget for all pilots combined.
-- **REVIEWER_MODEL = `gpt-5.4`** — Model used via a secondary Codex agent for brainstorming and review. Must be an OpenAI model (e.g., `gpt-5.4`, `o3`, `gpt-4o`).
+- **REVIEWER_BACKEND = `llm-chat`** — Default external reviewer backend for brainstorming and critical ranking. In this local setup it points to ModelScope `Qwen/Qwen3.5-397B-A17B`. Use `llm-chat-kimi` only as fallback.
 
 > 💡 Override via argument, e.g., `/idea-creator "topic" — pilot budget: 4h per idea, 20h total`.
 
@@ -50,13 +50,12 @@ Map the research area to understand what exists and where the gaps are.
 
 ### Phase 2: Idea Generation (brainstorm with external LLM)
 
-Use a secondary Codex agent for divergent thinking:
+Use `mcp__llm-chat__chat` for divergent thinking:
 
 ```
-spawn_agent:
-  model: REVIEWER_MODEL
-  reasoning_effort: xhigh
-  message: |
+mcp__llm-chat__chat:
+  system: "You are a senior ML researcher brainstorming publishable research ideas."
+  prompt: |
     You are a senior ML researcher brainstorming research ideas.
 
     Research direction: [user's direction]
@@ -84,8 +83,6 @@ spawn_agent:
     Be creative but grounded. A great idea is one where the answer matters regardless of which way it goes.
 ```
 
-Save the agent id for follow-up.
-
 ### Phase 3: First-Pass Filtering
 
 For each generated idea, quickly evaluate:
@@ -110,16 +107,19 @@ For each surviving idea, run a deeper evaluation:
 
 1. **Novelty check**: Use the `/novelty-check` workflow (multi-source search + GPT-5.4 cross-verification) for each idea
 
-2. **Critical review**: Use GPT-5.4 via `send_input` (same agent):
+2. **Critical review**: Run a second self-contained `mcp__llm-chat__chat` call:
    ```
-   Here are our top ideas after filtering:
-   [paste surviving ideas with novelty check results]
+   mcp__llm-chat__chat:
+     system: "You are a skeptical senior ML reviewer ranking candidate research ideas."
+     prompt: |
+       Here are our top ideas after filtering:
+       [paste surviving ideas with novelty check results]
 
-   For each, play devil's advocate:
-   - What's the strongest objection a reviewer would raise?
-   - What's the most likely failure mode?
-   - How would you rank these for a top venue submission?
-   - Which 2-3 would you actually work on?
+       For each, play devil's advocate:
+       - What's the strongest objection a reviewer would raise?
+       - What's the most likely failure mode?
+       - How would you rank these for a top venue submission?
+       - Which 2-3 would you actually work on?
    ```
 
 3. **Combine rankings**: Merge your assessment with GPT-5.4's ranking. Select top 2-3 ideas for pilot experiments.
@@ -231,4 +231,3 @@ implement                     → write code
 /run-experiment               → deploy to GPU
 /auto-review-loop             → iterate until submission-ready
 ```
-
